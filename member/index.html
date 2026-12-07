@@ -146,6 +146,7 @@
   </main>
 </div>
 
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 /* ============ 設定（BIANCA側のルールに合わせて差し替える部分） ============ */
 const DEMO_TODAY = new Date('2026-12-08');
@@ -294,7 +295,35 @@ function mountDemo(){
     bar.appendChild(b);
   });
 }
-mountDemo(); renderAll(active);
+/* ============ 起動 ============ */
+const LIFF_ID = '2008223746-p0DyyFTc';   // 【テスト】会員ページ確認用（公開してよいID）
+const MEMBER_API_URL = 'https://script.google.com/macros/s/AKfycbyn8hbpUSh0zbDgS68yAjIhgC-vDLyKLC5dN0VRZHbxIrAjE0dsyljVooMDklpiZSmx/exec';   // 中継役(GAS)。空ならデモ表示。URLだけではデータは出ない（LINEの本人証明書が必要）
+
+function showMessage(html){
+  document.getElementById('demo').style.display='none';
+  document.querySelector('main').innerHTML = '<section class="card" style="text-align:center;padding:28px 16px">'+html+'</section>';
+}
+
+async function startMemberMode(){
+  document.getElementById('demo').style.display='none';
+  try{
+    await liff.init({ liffId: LIFF_ID });
+    if(!liff.isLoggedIn()){ liff.login(); return; }
+    const idToken = liff.getIDToken();
+    const res = await fetch(MEMBER_API_URL, { method:'POST', body: JSON.stringify({ idToken }) });   // 本人証明書だけを渡す
+    const r = await res.json();
+    if(!r.ok){ showMessage('<b>読み込めませんでした</b><br><small>時間をおいて、もう一度お試しください。('+(r.error||'error')+')</small>'); return; }
+    if(!r.found){ showMessage('<b>会員情報が見つかりませんでした</b><br><small>診察券の登録がお済みでない場合は、クリニックにお問い合わせください。</small>'); return; }
+    const d = r.data;
+    renderAll({ key:'me', id:d.code||'-', name:d.name||'', visits:d.visits, amount:d.amount, mfTotal:d.point, lots:d.lots });
+  }catch(e){
+    showMessage('<b>読み込めませんでした</b><br><small>'+(e&&e.message?e.message:e)+'</small>');
+  }
+}
+
+if(MEMBER_API_URL){ startMemberMode(); }
+else { mountDemo(); renderAll(active); }
+
 </script>
 </body>
 </html>
