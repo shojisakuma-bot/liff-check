@@ -22,8 +22,11 @@
   .ticket h2{margin:0 0 8px;color:var(--green);font-size:22px}
   .lbl{font-size:12px;color:var(--sub);margin-top:6px}
   .val{font-size:18px;font-weight:700}
-  .qr{width:96px;height:96px;border-radius:8px;flex:none;
-    background:repeating-conic-gradient(#222 0 25%,#fff 0 50%) 0 0/16px 16px;border:6px solid #fff;outline:1px solid var(--line)}
+  .qr{width:116px;height:116px;border-radius:8px;flex:none;background:#fff;border:6px solid #fff;outline:1px solid var(--line);display:grid;place-items:center;overflow:hidden;cursor:pointer}
+  .qr canvas,.qr img{display:block;width:104px!important;height:104px!important}
+  .qr small{font-size:10px;color:var(--sub);text-align:center}
+  #qrov{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:50;color:#fff;font-size:13px}
+  #qrov .box{background:#fff;padding:18px;border-radius:14px}
   main{margin-top:-40px;padding:0 16px;display:flex;flex-direction:column;gap:14px}
   section.card{padding:16px}
   h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:6px}
@@ -93,6 +96,7 @@
 </head>
 <body>
 <div class="demo" id="demo"><span>📱 スマホ表示テスト（実データ）：</span></div>
+<div id="qrov" onclick="this.style.display='none'"><div class="box"><div id="qrbig"></div></div><div>タップして閉じる</div></div>
 <div class="app">
   <header id="clinicName">さくまクリニック（実データ・開発者API）</header>
   <div class="hero">
@@ -102,7 +106,7 @@
         <div class="lbl">患者ID</div><div class="val" id="pid"></div>
         <div class="lbl">お名前</div><div class="val" id="pname"></div>
       </div>
-      <div class="qr" aria-label="QR（ダミー）"></div>
+      <div class="qr" id="qr" aria-label="診察券QR"></div>
     </div>
   </div>
 
@@ -147,6 +151,7 @@
 </div>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ============ 設定（BIANCA側のルールに合わせて差し替える部分） ============ */
 const DEMO_TODAY = new Date('2026-12-08');
@@ -164,9 +169,9 @@ const KINDS = {                  // ポイントの種類（会計由来／紹�
 };
 /* 実データ：さくまクリニック（2026-12-08 に開発者APIで取得）。来院回数＝確定済み会計がある日数。lots＝期限ごとの残ポイント（使用分は期限の近い順に充当済み） */
 const PATIENTS = [
-  {key:'p33', label:'患者ID 33（実データ）', id:'33', name:'（デモ）テスト患者A', visits:35, amount:5591600, mfTotal:341058,
+  {key:'p33', checkInUrl:'https://medical-force.com/visitors/b810f322-1104-42fe-b7cf-d4d824444a62/check-in', label:'患者ID 33（実データ）', id:'33', name:'（デモ）テスト患者A', visits:35, amount:5591600, mfTotal:341058,
    lots:[{"kind":"visit","pt":170,"exp":"2026-12-10"},{"kind":"visit","pt":20330,"exp":"2026-12-15"},{"kind":"visit","pt":300,"exp":"2026-12-17"},{"kind":"visit","pt":10000,"exp":"2026-12-18"},{"kind":"visit","pt":3000,"exp":"2026-12-19"},{"kind":"visit","pt":3000,"exp":"2026-12-19"},{"kind":"visit","pt":30000,"exp":"2026-12-19"},{"kind":"visit","pt":30000,"exp":"2027-02-03"},{"kind":"visit","pt":60000,"exp":"2027-02-10"},{"kind":"campaign","pt":20000,"exp":"2027-02-15"},{"kind":"campaign","pt":20000,"exp":"2027-02-16"},{"kind":"visit","pt":20000,"exp":"2027-03-03"},{"kind":"visit","pt":5000,"exp":"2027-03-04"},{"kind":"visit","pt":3000,"exp":"2027-03-05"},{"kind":"visit","pt":6000,"exp":"2027-03-17"},{"kind":"visit","pt":3200,"exp":"2027-03-17"},{"kind":"visit","pt":100,"exp":"2027-03-18"},{"kind":"referral","pt":5000,"exp":"2027-04-16"},{"kind":"visit","pt":6,"exp":"2027-04-22"},{"kind":"visit","pt":550,"exp":"2027-04-27"},{"kind":"visit","pt":30,"exp":"2027-04-27"},{"kind":"visit","pt":250,"exp":"2027-04-27"},{"kind":"visit","pt":200,"exp":"2027-05-08"},{"kind":"visit","pt":2,"exp":"2027-05-11"},{"kind":"visit","pt":100,"exp":"2027-05-11"},{"kind":"visit","pt":100,"exp":"2027-05-11"},{"kind":"visit","pt":200,"exp":"2027-05-14"},{"kind":"visit","pt":200,"exp":"2027-05-14"},{"kind":"visit","pt":400,"exp":"2027-05-14"},{"kind":"visit","pt":100,"exp":"2027-05-20"},{"kind":"visit","pt":100,"exp":"2027-05-25"},{"kind":"campaign","pt":60000,"exp":"2027-05-27"},{"kind":"visit","pt":100,"exp":"2027-05-27"},{"kind":"referral","pt":5000,"exp":"2027-06-08"},{"kind":"referral","pt":5000,"exp":"2027-06-08"},{"kind":"referral","pt":2000,"exp":"2027-07-03"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":3000,"exp":"2027-07-09"},{"kind":"visit","pt":2000,"exp":"2027-08-10"},{"kind":"visit","pt":2000,"exp":"2027-08-21"},{"kind":"visit","pt":20,"exp":"2027-08-24"},{"kind":"visit","pt":300,"exp":"2027-08-26"},{"kind":"visit","pt":300,"exp":"2027-11-02"},{"kind":"visit","pt":15000,"exp":"2027-11-18"}]},
-  {key:'p42', label:'患者ID 42（実データ）', id:'42', name:'（デモ）テスト患者B', visits:1,  amount:6000,    mfTotal:7060,
+  {key:'p42', checkInUrl:'https://medical-force.com/visitors/009db24f-7c3e-4f1e-9715-13eca80ce97b/check-in', label:'患者ID 42（実データ）', id:'42', name:'（デモ）テスト患者B', visits:1,  amount:6000,    mfTotal:7060,
    lots:[{"kind":"referral","pt":2000,"exp":"2027-10-06"},{"kind":"campaign","pt":5000,"exp":"2027-10-29"},{"kind":"visit","pt":60,"exp":"2027-11-15"}]},
 ];
 
@@ -244,7 +249,25 @@ function meter(label, now, goal, unit, fmt){
   </div>`;
 }
 
+
+/* ---- 診察券QR（MFのWeb診察券と同じ中身：チェックイン用URL） ---- */
+function drawQr(el, url, size){
+  el.innerHTML='';
+  if(!url || typeof QRCode==='undefined'){ el.innerHTML='<small>QRを表示できません</small>'; return false; }
+  new QRCode(el,{ text:url, width:size, height:size, correctLevel:QRCode.CorrectLevel.M });
+  return true;
+}
+function renderQr(url){
+  const el=document.getElementById('qr');
+  const ok=drawQr(el,url,104);
+  el.onclick = ok ? ()=>{
+    const ov=document.getElementById('qrov'); const box=document.getElementById('qrbig');
+    drawQr(box,url,260); ov.style.display='flex';
+  } : null;
+}
+
 function renderRank(p){
+  renderQr(p.checkInUrl);
   $('pid').textContent = p.id;
   $('pname').textContent = p.name;
   const i = currentRankIndex(p);
@@ -315,7 +338,7 @@ async function startMemberMode(){
     if(!r.ok){ showMessage('<b>読み込めませんでした</b><br><small>時間をおいて、もう一度お試しください。('+(r.error||'error')+')</small>'); return; }
     if(!r.found){ showMessage('<b>会員情報が見つかりませんでした</b><br><small>診察券の登録がお済みでない場合は、クリニックにお問い合わせください。</small>'); return; }
     const d = r.data;
-    renderAll({ key:'me', id:d.code||'-', name:d.name||'', visits:d.visits, amount:d.amount, mfTotal:d.point, lots:d.lots });
+    renderAll({ key:'me', checkInUrl:d.checkInUrl||'', id:d.code||'-', name:d.name||'', visits:d.visits, amount:d.amount, mfTotal:d.point, lots:d.lots });
   }catch(e){
     showMessage('<b>読み込めませんでした</b><br><small>'+(e&&e.message?e.message:e)+'</small>');
   }
