@@ -159,19 +159,18 @@
 <script>
 /* ============ 設定（BIANCA側のルールに合わせて差し替える部分） ============ */
 const DEMO_TODAY = new Date('2026-12-08');
-const RANK_MODE = 'AND';        // 'AND'＝来院回数と利用金額の両方 / 'OR'＝どちらか
-/* ランク名＝さくまクリニックのMF登録値（実データ）／しきい値＝MFに無いので仮置き */
+/* ランク名＝さくまクリニックのMF登録値（実データ）／しきい値（累計ご利用金額）＝MFに無いので仮置き */
 const RANKS = [
-  {name:'ブロンズ', visits:0,  amount:0,       color:'#b9774a'},
-  {name:'シルバー', visits:5,  amount:100000,  color:'#7c8aa0'},
-  {name:'ゴールド', visits:12, amount:300000,  color:'#d4a017'},
+  {name:'ブロンズ', amount:0,       color:'#b9774a'},
+  {name:'シルバー', amount:100000,  color:'#7c8aa0'},
+  {name:'ゴールド', amount:300000,  color:'#d4a017'},
 ];
 const KINDS = {                  // ポイントの種類（会計由来／紹介由来／それ以外で分類）
   visit:    {label:'来院ポイント',         color:'#00b87c'},
   referral: {label:'友達紹介ポイント',     color:'#3b82f6'},
   campaign: {label:'キャンペーン・その他', color:'#f59e0b'},
 };
-/* 実データ：さくまクリニック（2026-12-08 に開発者APIで取得）。来院回数＝確定済み会計がある日数。lots＝期限ごとの残ポイント（使用分は期限の近い順に充当済み） */
+/* 実データ：さくまクリニック（2026-12-08 に開発者APIで取得）。lots＝期限ごとの残ポイント（使用分は期限の近い順に充当済み） */
 const PATIENTS = [
   {key:'p33', checkInUrl:'https://medical-force.com/visitors/b810f322-1104-42fe-b7cf-d4d824444a62/check-in', label:'患者ID 33（実データ）', id:'33', name:'（デモ）テスト患者A', visits:35, amount:5591600, mfTotal:341058,
    lots:[{"kind":"visit","pt":170,"exp":"2026-12-10"},{"kind":"visit","pt":20330,"exp":"2026-12-15"},{"kind":"visit","pt":300,"exp":"2026-12-17"},{"kind":"visit","pt":10000,"exp":"2026-12-18"},{"kind":"visit","pt":3000,"exp":"2026-12-19"},{"kind":"visit","pt":3000,"exp":"2026-12-19"},{"kind":"visit","pt":30000,"exp":"2026-12-19"},{"kind":"visit","pt":30000,"exp":"2027-02-03"},{"kind":"visit","pt":60000,"exp":"2027-02-10"},{"kind":"campaign","pt":20000,"exp":"2027-02-15"},{"kind":"campaign","pt":20000,"exp":"2027-02-16"},{"kind":"visit","pt":20000,"exp":"2027-03-03"},{"kind":"visit","pt":5000,"exp":"2027-03-04"},{"kind":"visit","pt":3000,"exp":"2027-03-05"},{"kind":"visit","pt":6000,"exp":"2027-03-17"},{"kind":"visit","pt":3200,"exp":"2027-03-17"},{"kind":"visit","pt":100,"exp":"2027-03-18"},{"kind":"referral","pt":5000,"exp":"2027-04-16"},{"kind":"visit","pt":6,"exp":"2027-04-22"},{"kind":"visit","pt":550,"exp":"2027-04-27"},{"kind":"visit","pt":30,"exp":"2027-04-27"},{"kind":"visit","pt":250,"exp":"2027-04-27"},{"kind":"visit","pt":200,"exp":"2027-05-08"},{"kind":"visit","pt":2,"exp":"2027-05-11"},{"kind":"visit","pt":100,"exp":"2027-05-11"},{"kind":"visit","pt":100,"exp":"2027-05-11"},{"kind":"visit","pt":200,"exp":"2027-05-14"},{"kind":"visit","pt":200,"exp":"2027-05-14"},{"kind":"visit","pt":400,"exp":"2027-05-14"},{"kind":"visit","pt":100,"exp":"2027-05-20"},{"kind":"visit","pt":100,"exp":"2027-05-25"},{"kind":"campaign","pt":60000,"exp":"2027-05-27"},{"kind":"visit","pt":100,"exp":"2027-05-27"},{"kind":"referral","pt":5000,"exp":"2027-06-08"},{"kind":"referral","pt":5000,"exp":"2027-06-08"},{"kind":"referral","pt":2000,"exp":"2027-07-03"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":1000,"exp":"2027-07-08"},{"kind":"visit","pt":3000,"exp":"2027-07-09"},{"kind":"visit","pt":2000,"exp":"2027-08-10"},{"kind":"visit","pt":2000,"exp":"2027-08-21"},{"kind":"visit","pt":20,"exp":"2027-08-24"},{"kind":"visit","pt":300,"exp":"2027-08-26"},{"kind":"visit","pt":300,"exp":"2027-11-02"},{"kind":"visit","pt":15000,"exp":"2027-11-18"}]},
@@ -187,8 +186,7 @@ const num = n => n.toLocaleString('ja-JP');
 function currentRankIndex(p){
   let idx = 0;
   RANKS.forEach((r,i)=>{
-    const ok = RANK_MODE==='AND' ? (p.visits>=r.visits && p.amount>=r.amount)
-                                  : (p.visits>=r.visits || p.amount>=r.amount);
+    const ok = p.amount>=r.amount;
     if(ok) idx = i;
   });
   return idx;
@@ -279,7 +277,7 @@ function renderRank(p){
   $('badge').style.background = cur.color;
   $('badge').textContent = cur.name.slice(0,2);
   $('rankName').textContent = cur.name;
-  $('rankSub').textContent = `来院${p.visits}回・累計${yen(p.amount)}`;
+  $('rankSub').textContent = `累計ご利用金額 ${yen(p.amount)}`;
 
   $('ladder').innerHTML = RANKS.map((r,k)=>
     `<div class="step ${k<i?'done':k===i?'now':''}"><div class="c"></div>${r.name}</div>`).join('');
@@ -290,23 +288,13 @@ function renderRank(p){
     $('rankNote').textContent = '';
     return;
   }
-  const needV = Math.max(nxt.visits-p.visits,0), needA = Math.max(nxt.amount-p.amount,0);
-  const partV = `<b>あと${needV}回</b>の来院`, partA = `<b>あと${yen(needA)}</b>のご利用`;
-  let head;
-  if(RANK_MODE==='AND'){
-    head = needV&&needA ? `${partV} と ${partA}` : needV ? `${partV}（ご利用金額は達成済み）` : needA ? `${partA}（来院回数は達成済み）` : '条件を達成しています';
-  } else {
-    head = `${partV} または ${partA}`;
-  }
-  head = `次の「${nxt.name}」まで、${head}`;
+  const needA = Math.max(nxt.amount-p.amount,0);
+  const head = needA ? `次の「${nxt.name}」まで、<b>あと${yen(needA)}</b>のご利用` : `次の「${nxt.name}」の条件を達成しています`;
   $('next').innerHTML = `
     <div class="ttl">⬆ 次のステータス：${nxt.name}</div>
     <div class="big">${head}</div>
-    ${meter('来院回数', p.visits, nxt.visits, '回', num)}
     ${meter('累計ご利用金額', p.amount, nxt.amount, '', yen)}`;
-  $('rankNote').textContent = RANK_MODE==='AND'
-    ? '※ 来院回数・ご利用金額の両方を満たすと、次のステータスに上がります。'
-    : '※ 来院回数・ご利用金額のどちらかを満たすと、次のステータスに上がります。';
+  $('rankNote').textContent = '※ 累計のご利用金額が基準に達すると、次のステータスに上がります。';
 }
 
 /* デモ切替 */
